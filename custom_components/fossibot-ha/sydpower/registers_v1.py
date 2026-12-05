@@ -55,7 +55,7 @@ HREG_V1_CHARGE_WINDOW_REPEAT = (40, 43, 46)
 
 # Input words with no known meaning yet (F7200 frames: 1 = 2, 13 = 0, 36-39 = 0x3000/0x4000 pairs,
 # 66 = 1018, 67 = 4, 85 = 0); exposed raw so a live comparison (load on/off, grid on/off) can name them.
-# None of them moved under a 2 kW pass-through load: the frame carries no pass-through power.
+# None of them moved under a pass-through load; with UPS mode on, input 12 alone carries it (296 W, 2026-12-05).
 UNMAPPED_INPUTS_V1 = (1, 13, 36, 37, 38, 39, 66, 67, 85)
 IREG_V1_AC_INPUT_VOLTAGE = 8     # x10 V (grid present only)
 IREG_V1_AC_INPUT_FREQUENCY = 9   # x100 Hz
@@ -264,7 +264,7 @@ def decode_input_registers_v1(registers: List[int]) -> Dict[str, Any]:
 
     for key, index in (
         ("dcInput", IREG_V1_DC_CHARGE_POWER),
-        ("acInput", IREG_V1_AC_CHARGE_POWER),
+        ("acChargePower", IREG_V1_AC_CHARGE_POWER),
         ("pv1Input", IREG_V1_PV1_CHARGE_POWER),
         ("pv2Input", IREG_V1_PV2_CHARGE_POWER),
         ("pv3Input", IREG_V1_PV3_CHARGE_POWER),
@@ -281,9 +281,6 @@ def decode_input_registers_v1(registers: List[int]) -> Dict[str, Any]:
         _set(out, key, reg(index))
 
     # Sums the app does not publish as registers; documented as derived.
-    inputs = [out.get(k) for k in ("dcInput", "acInput", "pv1Input", "pv2Input", "pv3Input", "pv4Input")]
-    if all(v is not None for v in inputs):
-        out["totalInput"] = sum(inputs)
     if out.get("acOutputPower") is not None and out.get("dcOutputPower") is not None:
         out["totalOutput"] = out["acOutputPower"] + out["dcOutputPower"]
 
@@ -333,6 +330,17 @@ def decode_input_registers_v1(registers: List[int]) -> Dict[str, Any]:
         out["batteryPower"] = -discharging
         out["batteryChargePower"] = max(0, -discharging)
         out["batteryDischargePower"] = max(0, discharging)
+
+    # no word carries the wall draw: on mains it is output plus battery charge less the DC/PV share, never
+    # below the AC charge word (F7200 on mains, 296 W load: only input 12 moved, display and app show it as input too)
+    other = [out.get(k) for k in ("dcInput", "pv1Input", "pv2Input", "pv3Input", "pv4Input")]
+    charge = out.get("acChargePower")
+    if charge is not None and all(v is not None for v in other):
+        ac_in = charge
+        if out.get("gridVoltagePresent") and "totalOutput" in out and "batteryPower" in out:
+            ac_in = max(charge, out["totalOutput"] + out["batteryPower"] - sum(other))
+        out["acInput"] = ac_in
+        out["totalInput"] = ac_in + sum(other)
 
     ym, dh, ms = (reg(IREG_V1_TIME_YEAR_MONTH), reg(IREG_V1_TIME_DAY_HOUR), reg(IREG_V1_TIME_MIN_SEC))
     if None not in (ym, dh, ms) and ym:

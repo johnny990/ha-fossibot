@@ -67,6 +67,8 @@ SENSOR_DEFINITIONS = [
     {"name": "PV 4 Input", "key": "pv4Input", "unit": "W", "device_class": POWER, "profile": 1,
      "default_enabled": False},  # V1 input 06
     {"name": "AC Grid Power", "key": "acGridPower", "unit": "W", "device_class": POWER, "profile": 1},  # V1 input 07
+    # V1 input 02: mains power going into the battery; AC Input on V1 is the derived wall draw
+    {"name": "AC Charge Power", "key": "acChargePower", "unit": "W", "device_class": POWER, "profile": 1},
     {"name": "DC Output Power", "key": "dcOutputPower", "unit": "W", "device_class": POWER, "profile": 1},  # V1 input 78
     # V1 input 90, signed: positive while charging, negative while discharging; the two halves below are
     # what the Battery Charge / Discharge Energy counters integrate

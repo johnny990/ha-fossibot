@@ -162,7 +162,8 @@ Rows marked **†** are the disabled-by-default ones.
 
 | Entity | Unit | Notes |
 |--------|------|-------|
-| AC Input | W | Charging from mains |
+| AC Input | W | Charging from mains. On V1: the wall draw (charging plus pass-through load), derived from output and battery power |
+| AC Charge Power | W | V1 only. Mains power going into the battery |
 | DC Input | W | Solar / DC input |
 | USB-C Input | W | Charging over USB-C |
 | Total Input | W | All sources combined |

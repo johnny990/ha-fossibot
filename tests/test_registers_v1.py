@@ -56,6 +56,16 @@ def words(hex_payload: str):
 HOLDING = words(HOLDING_HEX)
 INPUT_IDLE = words(INPUT_IDLE_HEX)
 INPUT_LOADED = words(INPUT_LOADED_HEX)
+# 2026-12-05, on mains with UPS mode on, 296 W AC load passing through, pack idle at 39 %
+INPUT_MAINS_LOAD = words(
+    "1104000000640000000200000000000000000000000008cf138808d101f401280000"
+    "00000000000000000000000000000000000000000000000000000000000000000000"
+    "00270000000000000000300040003000400000000000000000000000000000000000"
+    "000000000000000000000038081a0000000000000000000000050000000000000000"
+    "00000de8007600000000000000001734000000001058105800000000000000000000"
+    "0000000100000000000000000000000000000000000000000000000000001a0c050e"
+    "33299739"
+)
 
 
 def test_frames_are_100_registers_plus_crc():
@@ -118,6 +128,21 @@ def test_input_decode_loaded_frame():
     assert out["remainingDischargeTime"] == 899
     assert out["deviceTime"] == "2026-11-10 18:09:21"
     assert out["batteryPower"] == -173 and out["batteryDischargePower"] == 173
+
+
+def test_ac_input_is_wall_draw_on_mains():
+    # captured frame: only word 12 carried the load; display and app show the same watts as input and output
+    out = decode_input_registers_v1(INPUT_MAINS_LOAD)
+    assert out["gridVoltagePresent"] is True
+    assert out["acOutputPower"] == 296 and out["batteryPower"] == 0
+    assert out["acChargePower"] == 0 and out["acGridPower"] == 0
+    assert out["acInput"] == 296 and out["totalInput"] == 296
+    # not captured: charging at 604 W with a 100 W load passing through
+    regs = list(INPUT_MAINS_LOAD)
+    regs[2], regs[12], regs[90] = 604, 100, 64932
+    out = decode_input_registers_v1(regs)
+    assert out["acChargePower"] == 604
+    assert out["acInput"] == 704 and out["totalInput"] == 704
 
 
 def test_battery_power_sign_while_charging():
